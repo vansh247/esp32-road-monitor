@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road GPS sender</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  body{margin:0;padding:24px;font-family:system-ui,sans-serif;background:#25282b;color:#f5f5f0;
+       border-top:10px dashed #f2c200}
+  h1{font-size:1.4rem}
+  input,button{box-sizing:border-box;width:100%;padding:14px;font-size:1.1rem;border-radius:6px;border:0;margin:6px 0}
+  button{background:#f2c200;color:#111;font-weight:700}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;font-size:1.2rem}
+  dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>Road GPS sender</h1>
+<label for="id">Your ID (same as ESP32 and laptop)</label>
+<input id="id" value="YOUR_ID">
+<button id="btn">Start tracking</button>
+<dl>
+  <dt>GPS</dt><dd id="gps">Off</dd><dt>MQTT</dt><dd id="net">Off</dd>
+  <dt>Latitude</dt><dd id="lat">-</dd><dt>Longitude</dt><dd id="lon">-</dd>
+  <dt>Accuracy</dt><dd id="acc">-</dd><dt>Speed</dt><dd id="spd">-</dd>
+  <dt>Points sent</dt><dd id="n">0</dd>
+</dl>
+<p>Keep this page open with the screen on. Android pauses GPS for hidden pages.</p>
+<script>
+const $ = id => document.getElementById(id);
+let client, watch = null, lock, last = 0, count = 0;
+
+async function keepAwake(){ try { lock = await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (watch !== null && !document.hidden) keepAwake(); });
+
+$('btn').onclick = () => {
+  if (watch !== null) {
+    navigator.geolocation.clearWatch(watch); watch = null;
+    client.end(); lock?.release();
+    $('gps').textContent = $('net').textContent = 'Off';
+    $('btn').textContent = 'Start tracking';
+    return;
+  }
+  const topic = `college/sensor/${$('id').value.trim()}/gps`;
+  client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+  client.on('connect', () => $('net').textContent = 'Connected');
+  client.on('reconnect', () => $('net').textContent = 'Reconnecting');
+  keepAwake();
+  $('gps').textContent = 'Searching';
+  $('btn').textContent = 'Stop tracking';
+  watch = navigator.geolocation.watchPosition(p => {
+    const c = p.coords;
+    $('gps').textContent = 'On';
+    $('lat').textContent = c.latitude.toFixed(6);
+    $('lon').textContent = c.longitude.toFixed(6);
+    $('acc').textContent = c.accuracy.toFixed(1) + ' m';
+    $('spd').textContent = (c.speed ?? 0).toFixed(1) + ' m/s';
+    if (Date.now() - last < 1000 || !client.connected) return;
+    last = Date.now();
+    client.publish(topic, JSON.stringify({latitude:c.latitude, longitude:c.longitude,
+      accuracy:c.accuracy, speed:c.speed ?? 0, timestamp:new Date().toISOString()}));
+    $('n').textContent = ++count;
+  }, e => $('gps').textContent = e.message, {enableHighAccuracy:true, maximumAge:0});
+};
+</script>
+</body></html>
