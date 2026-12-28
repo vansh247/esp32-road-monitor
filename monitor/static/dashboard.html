@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pothole monitor</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#111820;color:#eef2f5}*{box-sizing:border-box}body{margin:0}header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:#1c2833}h1{font-size:20px;margin:0}a{color:#62d6c7}.layout{padding:14px;display:grid;gap:14px;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)}.card{background:#1c2833;border:1px solid #31414e;border-radius:10px;padding:14px}.card h2{font-size:16px;margin:0 0 12px}#map{height:420px;border-radius:8px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{padding:12px;background:#111820;border-radius:8px}.stat b{display:block;color:#62d6c7;font-size:20px;margin-top:4px}.muted{color:#aab8c2;font-size:13px}#clips{display:grid;gap:12px}.clip video{width:100%;max-height:280px;background:#000;border-radius:8px}.clip{border-top:1px solid #31414e;padding-top:10px;overflow-wrap:anywhere}#sensors{max-height:280px;overflow:auto}.sensor{padding:8px 0;border-bottom:1px solid #31414e;font-variant-numeric:tabular-nums}@media(max-width:800px){.layout{grid-template-columns:1fr}#map{height:340px}}
+</style>
+</head><body>
+<header><h1>Pothole GPS and camera monitor</h1><a href="/phone">Open phone recorder</a></header>
+<main class="layout">
+<section class="card"><h2>Live GPS route</h2><div id="map"></div><p class="muted" id="gpsStatus">Waiting for GPS data…</p></section>
+<section class="card"><h2>Latest readings</h2><div class="stats">
+<div class="stat">Latitude<b id="lat">—</b></div><div class="stat">Longitude<b id="lon">—</b></div>
+<div class="stat">Speed<b id="speed">—</b></div><div class="stat">GPS accuracy<b id="accuracy">—</b></div>
+<div class="stat">Distance<b id="distance">—</b></div><div class="stat">Sensor update<b id="sensorTime">—</b></div>
+</div><h2 style="margin-top:18px">Accelerometer and gyroscope</h2><div id="sensors" class="muted">Waiting for sensor data…</div></section>
+<section class="card" style="grid-column:1/-1"><h2>Recorded camera clips</h2><div id="clips" class="muted">No clips saved yet.</div></section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([28.6139,77.209],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+const line=L.polyline([],{color:'#14b8a6'}).addTo(map);let marker=null,seen=0,centered=false;
+const fmt=(v,n=2)=>Number.isFinite(Number(v))?Number(v).toFixed(n):'—';
+async function refresh(){try{
+ const state=await(await fetch('/api/state')).json();
+ if(state.route.length>seen){for(const p of state.route.slice(seen)){const at=[p.latitude,p.longitude];line.addLatLng(at);if(!marker)marker=L.marker(at).addTo(map);marker.setLatLng(at);if(!centered){map.setView(at,16);centered=true}}seen=state.route.length}
+ const g=state.last_gps,s=state.last_sensor;
+ if(g){document.querySelector('#lat').textContent=fmt(g.latitude,6);document.querySelector('#lon').textContent=fmt(g.longitude,6);document.querySelector('#speed').textContent=fmt(g.speed,1)+' m/s';document.querySelector('#accuracy').textContent=fmt(g.accuracy,1)+' m';document.querySelector('#gpsStatus').textContent='Last GPS fix: '+g.time}
+ if(s){document.querySelector('#distance').textContent=fmt(s.distance_mm,0)+' mm';document.querySelector('#sensorTime').textContent=s.time;document.querySelector('#sensors').innerHTML=['accel_x','accel_y','accel_z','gyro_x','gyro_y','gyro_z'].map(k=>`<div class="sensor">${k}: ${fmt(s[k],3)}</div>`).join('')}
+ }catch(e){document.querySelector('#gpsStatus').textContent='Dashboard server is reconnecting…'}}
+async function clips(){try{const items=await(await fetch('/api/videos')).json(),box=document.querySelector('#clips');if(!items.length){box.textContent='No clips saved yet.';return}box.className='';box.innerHTML=items.map(v=>`<article class="clip"><strong>${v.name}</strong><video controls preload="metadata" src="${v.url}"></video><div class="muted">${v.meta.start?new Date(v.meta.start).toLocaleString():''}</div></article>`).join('')}catch{}}
+refresh();clips();setInterval(refresh,1000);setInterval(clips,5000);
+</script></body></html>
