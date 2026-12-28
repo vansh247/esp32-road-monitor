@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road recorder</title>
+<style>
+  body{margin:0;background:#1d2226;color:#f2f2ee;font-family:system-ui,sans-serif;padding:12px}
+  canvas{width:100%;border-radius:8px;background:#000}
+  button{width:100%;padding:18px;font-size:1.2rem;font-weight:700;border:0;border-radius:8px;background:#ffc400;color:#1d2226}
+  button.on{background:#d93025;color:#fff}
+  p{margin:10px 0}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<video id="cam" playsinline muted hidden></video>
+<p id="gps">Waiting for location…</p>
+<button id="btn">Start recording</button>
+<p id="status">Keep this screen open while recording.</p>
+<script>
+const SEGMENT_MS = 10000;
+const $ = id => document.getElementById(id);
+const ctx = $('view').getContext('2d');
+let pos = null, recording = false, rec, timer, track = [], queue = [], sending = false, lock;
+
+const fix = () => pos && {
+  lat: pos.coords.latitude, lon: pos.coords.longitude,
+  acc: pos.coords.accuracy, speed: pos.coords.speed, fixTime: pos.timestamp
+};
+const place = () => pos
+  ? `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)} (±${Math.round(pos.coords.accuracy)} m)`
+  : 'No location yet';
+
+navigator.geolocation.watchPosition(
+  p => { pos = p; $('gps').textContent = place(); },
+  e => $('gps').textContent = 'Location error: ' + e.message,
+  { enableHighAccuracy: true, maximumAge: 0 });
+
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+  });
+  $('cam').srcObject = stream;
+  await $('cam').play();
+  draw();
+}
+
+// draws the camera frame with time and location burned into it
+function draw() {
+  const v = $('cam'), c = $('view');
+  if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+  ctx.drawImage(v, 0, 0);
+  const size = Math.max(16, c.width / 36);
+  ctx.font = `${size}px sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(0, c.height - size * 2.8, c.width, size * 2.8);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(new Date().toLocaleString('en-IN'), 10, c.height - size * 1.6);
+  ctx.fillText(place(), 10, c.height - size * 0.4);
+  requestAnimationFrame(draw);
+}
+
+// one sample per second, saved with the video and sent live
+setInterval(() => {
+  const sample = { time: new Date().toISOString(), ...fix() };
+  if (!recording || !pos) return;
+  track.push(sample);
+  fetch('/gps', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(sample) }).catch(() => {});
+}, 1000);
+
+function recordSegment() {
+  const type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const chunks = [], start = new Date();
+  track = [];
+  rec = new MediaRecorder($('view').captureStream(24), { mimeType: type });
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = () => {
+    const name = `road_${start.getTime()}.${type.split('/')[1]}`;
+    queue.push({ name, blob: new Blob(chunks, { type }),
+      meta: { start: start.toISOString(), end: new Date().toISOString(), track } });
+    send();
+    if (recording) recordSegment();
+  };
+  rec.start();
+  timer = setTimeout(() => rec.stop(), SEGMENT_MS);
+}
+
+async function send() {
+  if (sending) return;
+  sending = true;
+  while (queue.length) {
+    const { name, blob, meta } = queue[0];
+    const form = new FormData();
+    form.append('video', blob, name);
+    form.append('meta', JSON.stringify(meta));
+    try {
+      const r = await fetch('/upload', { method: 'POST', body: form });
+      if (!r.ok) throw new Error();
+      queue.shift();
+      $('status').textContent = `Sent ${name}`;
+    } catch {
+      $('status').textContent = `Laptop not reachable. ${queue.length} clip(s) waiting.`;
+      break;
+    }
+  }
+  sending = false;
+}
+setInterval(send, 5000);
+
+$('btn').onclick = async () => {
+  recording = !recording;
+  $('btn').textContent = recording ? 'Stop recording' : 'Start recording';
+  $('btn').classList.toggle('on', recording);
+  if (recording) {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    recordSegment();
+  } else {
+    clearTimeout(timer);
+    rec.stop();
+    lock?.release();
+  }
+};
+
+startCamera().catch(e => $('status').textContent = 'Camera error: ' + e.message);
+</script>
+</body>
+</html>
