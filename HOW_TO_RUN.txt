@@ -1,0 +1,41 @@
+POTHOLE PHONE RECORDER - STEP BY STEP
+====================================
+
+FIRST TIME: ENABLE GITHUB PAGES
+-------------------------------
+1. Open this repository on GitHub:
+   https://github.com/vansh247/pothole_gps_phone
+2. Open Settings, then Pages.
+3. Under Build and deployment, set Source to GitHub Actions.
+4. Wait for the Pages workflow to finish successfully.
+
+EVERY TIME YOU WANT TO RECORD
+-----------------------------
+1. Turn on the laptop and connect it to the internet.
+2. Double-click run_internet.bat in this project folder.
+3. Leave the black window open. It starts the laptop server and public tunnel.
+4. Wait for it to print "Phone page" and open that link on your phone.
+   The link contains the current backend address and fills it in automatically.
+5. On the phone, allow camera and location access.
+6. Tap Start recording and keep the page open while recording.
+7. To stop, tap Stop recording. Wait for the page to say the clip was saved.
+8. To finish, close the run_internet.bat window. This stops the tunnel and server.
+
+IMPORTANT
+---------
+- The laptop must stay on and connected to the internet during recording.
+- The phone page and tunnel link can be opened from another network.
+- The tunnel link changes each time run_internet.bat starts. Use the new link
+  printed in the window each time.
+- Anyone with that tunnel link can access the laptop backend. Share it carefully.
+- Recordings and GPS files are saved on the laptop under dataset/recordings.
+- GitHub Pages hosts the phone web page; it does not store the recordings.
+
+IF SOMETHING DOES NOT WORK
+--------------------------
+- If the launcher reports a missing cloudflared command, install Cloudflare
+  Tunnel with: winget install --id Cloudflare.cloudflared --exact --scope user
+- If the phone page does not load, check that the GitHub Pages workflow succeeded
+  and that Pages is set to use GitHub Actions.
+- If it says the backend is unreachable, confirm the launcher window is still open
+  and use the latest Phone page link printed there.
