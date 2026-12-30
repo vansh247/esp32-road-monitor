@@ -62,7 +62,7 @@ void setup() {
 
   WiFi.begin(SSID, PASS);
   net.setInsecure();                      // encrypted, server certificate not checked
-  mqtt.setServer(MQTT_HOST, 8883);
+  mqtt.setServer("broker.hivemq.com", 8883);
   mqtt.setBufferSize(384);
 }
 
@@ -71,7 +71,7 @@ void connectIfNeeded() {
   lastRetry = millis();
   if (WiFi.status() != WL_CONNECTED) { Serial.println("Waiting for Wi-Fi"); return; }
   String id = "esp32-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-  Serial.println(mqtt.connect(id.c_str(), MQTT_USER, MQTT_PASS) ? "MQTT connected" : "MQTT failed");
+  Serial.println(mqtt.connect(id.c_str()) ? "MQTT connected" : "MQTT failed");
 }
 
 void loop() {

@@ -12,13 +12,15 @@
   button{background:#f2c200;color:#111;font-weight:700}
   dl{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;font-size:1.2rem}
   dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: no-preference) {
+  h1, button, input { animation: arrive 360ms ease-out both; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+}
 </style></head><body>
 <h1>Road GPS sender</h1>
 <label for="id">Your ID (same as ESP32 and laptop)</label>
 <input id="id" value="vansh247">
-<input id="host" placeholder="MQTT host">
-<input id="user" placeholder="MQTT username">
-<input id="pass" type="password" placeholder="MQTT password">
+<p>Starting tracking shares your GPS location on a public MQTT topic.</p>
 <button id="btn">Start tracking</button>
 <dl>
   <dt>GPS</dt><dd id="gps">Off</dd><dt>MQTT</dt><dd id="net">Off</dd>
@@ -43,8 +45,7 @@ $('btn').onclick = () => {
     return;
   }
   const topic = `college/sensor/${$('id').value.trim()}/gps`;
-  client = mqtt.connect(`wss://${$('host').value.trim()}:8884/mqtt`,
-    { username: $('user').value.trim(), password: $('pass').value });
+  client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
   client.on('connect', () => $('net').textContent = 'Connected');
   client.on('reconnect', () => $('net').textContent = 'Reconnecting');
   keepAwake();

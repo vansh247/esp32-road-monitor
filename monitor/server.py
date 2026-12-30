@@ -3,6 +3,7 @@ import csv
 import hmac
 import json
 import re
+import secrets
 import socket
 import threading
 import time
@@ -11,7 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, render_template, redirect, request, send_from_directory, session
+from werkzeug.security import check_password_hash
 
 BASE = "college/sensor/vansh247"
 GPS_KEYS = ("latitude", "longitude", "accuracy", "speed")
@@ -28,6 +30,9 @@ LOCATION.mkdir(parents=True, exist_ok=True)
 LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
+app.secret_key = secrets.token_bytes(32)
+app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+LOGIN_FILE = ROOT / "monitor" / "dashboard_login" / "secrets.json"
 lock = threading.Lock()
 route = deque(maxlen=20000)
 samples = deque(maxlen=200)
@@ -76,9 +81,8 @@ def on_message(client, userdata, message):
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_connect = on_connect
 client.on_message = on_message
-client.username_pw_set(SECRETS["mqtt_user"], SECRETS["mqtt_password"])
 client.tls_set()
-client.connect_async(SECRETS["mqtt_host"], 8883)
+client.connect_async("broker.hivemq.com", 8883)
 client.loop_start()
 
 
@@ -88,7 +92,26 @@ def check_token():
         return None
     given = (request.headers.get("X-Token") or request.args.get("token")
              or request.cookies.get("token") or "")
-    if not hmac.compare_digest(given.encode(), TOKEN.encode()):
+    if session.get("signed_in"):
+        return None
+    if request.path == "/" and request.method == "POST":
+        try:
+            account = json.loads(LOGIN_FILE.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            account = None
+        if (account and request.form.get("username") == account["username"]
+                and check_password_hash(account["hash"], request.form.get("password", ""))):
+            session["signed_in"] = True
+            return None
+        given = ""
+    if not given or not hmac.compare_digest(given.encode(), TOKEN.encode()):
+        if request.path == "/" and request.method in {"GET", "POST"}:
+            notice = ""
+            if not LOGIN_FILE.exists():
+                notice = "Set your dashboard login in the local setup window first."
+            elif request.method == "POST":
+                notice = "Incorrect username or password."
+            return render_template("login.html", notice=notice), 401, {"Cache-Control": "no-store"}
         return jsonify(error="missing or wrong token"), 401
 
 
@@ -144,7 +167,7 @@ def state():
     with lock:
         fresh_gps = last_gps if last_gps and time.monotonic() - last_gps_at <= GPS_MAX_AGE else None
         return jsonify(route=list(route), samples=list(samples), last_gps=fresh_gps,
-                       last_sensor=last_sensor)
+                       last_sensor=last_sensor, mqtt_connected=client.is_connected())
 
 
 @app.get("/api/videos")
@@ -166,12 +189,18 @@ def video_file(name):
     return send_from_directory(VIDEOS, name)
 
 
-@app.get("/")
+@app.route("/", methods=["GET", "POST"])
 def dashboard():
-    response = send_from_directory(app.static_folder, "dashboard.html")
-    if request.args.get("token"):
-        response.set_cookie("token", TOKEN, secure=True, httponly=True, samesite="Lax")
-    return response
+    if request.method == "POST" or request.args.get("token"):
+        response = redirect("/", code=303)
+        session["signed_in"] = True
+        return response
+    return send_from_directory(app.static_folder, "dashboard.html")
+
+
+@app.get("/gps-sender")
+def gps_sender():
+    return send_from_directory(ROOT, "phone_gps.html")
 
 
 @app.get("/phone")
@@ -188,7 +217,7 @@ if __name__ == "__main__":
         ip = "127.0.0.1"
     finally:
         sock.close()
-    print(f"\nUnified dashboard: https://127.0.0.1:5000/?token={TOKEN}")
+    print(f"\nUnified dashboard: https://127.0.0.1:5000/")
     print(f"Phone recorder:    https://{ip}:5000/phone")
     print(f"CSV log:           {LOG_PATH}\n")
     app.run(host="0.0.0.0", port=5000, ssl_context="adhoc", threaded=True)

@@ -2,8 +2,7 @@
 
 ## Setup secrets first
 Copy `secrets.example.json` to `secrets.json`, and `esp32_sensors/secrets.example.h` to
-`esp32_sensors/secrets.h`, then fill in your values. Use an MQTT broker with a login and
-TLS (ports 8883 and 8884 for WebSocket).
+`esp32_sensors/secrets.h`, then set the server token and Wi-Fi credentials. The ESP32 and laptop use the public test broker broker.hivemq.com on TLS port 8883. The GPS sender uses secure WebSockets on port 8884. Anyone can read or publish sensor and GPS messages on these topics.
 
 ## 1. Pick an ID
 The sketch and combined server currently use `vansh247` as their MQTT ID. If you
