@@ -63,6 +63,8 @@ try {
     if (-not $backend) { throw "Tunnel URL did not appear. See $tunnelErr" }
 
     $page = 'https://vansh247.github.io/pothole_gps_phone/?backend=' + [uri]::EscapeDataString($backend)
+    $token = (Get-Content (Join-Path $monitor 'secrets.json') -Raw | ConvertFrom-Json).token
+    $page += '#token=' + [uri]::EscapeDataString($token)
     Write-Host "Backend URL: $backend"
     Write-Host "Phone page:  $page"
     Write-Host 'The tunnel URL changes each time this script starts.'

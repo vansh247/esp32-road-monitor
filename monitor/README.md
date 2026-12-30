@@ -1,5 +1,10 @@
 # Combined ESP32 GPS, phone camera, and pothole monitor
 
+## Setup secrets first
+Copy `secrets.example.json` to `secrets.json`, and `esp32_sensors/secrets.example.h` to
+`esp32_sensors/secrets.h`, then fill in your values. Use an MQTT broker with a login and
+TLS (ports 8883 and 8884 for WebSocket).
+
 ## 1. Pick an ID
 The sketch and combined server currently use `vansh247` as their MQTT ID. If you
 change it, update `TOPIC` in `esp32_sensors/esp32_sensors.ino` and `BASE` in `server.py`.
@@ -41,5 +46,4 @@ The server stores recordings in `dataset/recordings` and the sensor CSV at
 `dataset/gps_data/log.csv`.
 
 ## Privacy
-The HiveMQ broker is public: anyone who knows or guesses your topic can read your location.
-It is fine for a prototype; use a private broker with a password for real use.
+Keep `secrets.h`, `secrets.json` and your phone page link (it contains the token) private.

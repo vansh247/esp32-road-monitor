@@ -18,6 +18,7 @@
 <video id="cam" playsinline muted hidden></video>
 <p id="gps">Waiting for location…</p>
 <input id="addr" inputmode="url" placeholder="Backend URL, e.g. https://your-tunnel.trycloudflare.com">
+<input id="token" type="password" placeholder="Access token">
 <p id="hint">For GitHub Pages, paste the public HTTPS URL of the laptop backend.</p>
 <p><a id="trust" target="_blank" rel="noreferrer">Open backend status</a></p>
 <button id="btn">Start recording</button>
@@ -30,7 +31,8 @@ let pos = null, recording = false, rec, timer, track = [], queue = [], sending =
 
 const server = () => $('addr').value.trim().replace(/\/+$/, '');
 const post = (path, options) =>
-  fetch(server() + path, { method: 'POST', ...options });
+  fetch(server() + path, { method: 'POST', ...options,
+    headers: { ...options.headers, 'X-Token': $('token').value.trim() } });
 
 function setAddress() {
   $('trust').href = server() || '#';
@@ -43,6 +45,11 @@ try {
 } catch {
   if (!location.hostname.endsWith('.github.io')) $('addr').value = location.origin;
 }
+const linkToken = new URLSearchParams(location.hash.slice(1)).get('token');
+try { $('token').value = linkToken || localStorage.getItem('token') || ''; } catch { $('token').value = linkToken || ''; }
+const saveToken = () => { try { localStorage.setItem('token', $('token').value); } catch {} };
+saveToken();
+$('token').oninput = saveToken;
 $('addr').oninput = setAddress;
 setAddress();
 if (location.hostname.endsWith('.github.io')) {
@@ -90,6 +97,7 @@ setInterval(() => {
     acc: pos.coords.accuracy, speed: pos.coords.speed, fixTime: pos.timestamp };
   track.push(sample);
   post('/gps', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sample) })
+    .then(r => { if (r.status === 401) $('status').textContent = 'Wrong access token.'; })
     .catch(() => $('status').textContent = 'Backend not reachable. Check the public HTTPS URL and make sure the laptop server and tunnel are running.');
 }, 1000);
 

@@ -1,19 +1,19 @@
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include "secrets.h"
 #include <Wire.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <SparkFun_BMI270_Arduino_Library.h>
 #include <VL53L1X.h>                      // Pololu library
 
-const char* SSID  = "OnePlus Nord 6";
-const char* PASS  = "vansh@098";
 const char* TOPIC = "college/sensor/vansh247/data";
 
 #define RED   32
 #define GREEN 33
 #define BLUE  27
 
-WiFiClient net;
+WiFiClientSecure net;
 PubSubClient mqtt(net);
 BMI270 imu;
 VL53L1X tof;
@@ -34,7 +34,7 @@ void updateLed() {
 
   if (!imuOk || !tofOk)               setColor(1, 0, 0);  // sensor fault
   else if (WiFi.status() != WL_CONNECTED) setColor(0, 0, 1);  // looking for Wi-Fi
-  else if (!mqtt.connected())         setColor(1, 0, 0);  // MQTT fault
+  else if (!mqtt.connected())         setColor(1, 0, 1);  // MQTT fault (magenta)
   else                                setColor(0, 1, 0);  // all good
 }
 
@@ -61,7 +61,8 @@ void setup() {
   lastTof = millis();
 
   WiFi.begin(SSID, PASS);
-  mqtt.setServer("broker.hivemq.com", 1883);
+  net.setInsecure();                      // encrypted, server certificate not checked
+  mqtt.setServer(MQTT_HOST, 8883);
   mqtt.setBufferSize(384);
 }
 
@@ -70,7 +71,7 @@ void connectIfNeeded() {
   lastRetry = millis();
   if (WiFi.status() != WL_CONNECTED) { Serial.println("Waiting for Wi-Fi"); return; }
   String id = "esp32-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-  Serial.println(mqtt.connect(id.c_str()) ? "MQTT connected" : "MQTT failed");
+  Serial.println(mqtt.connect(id.c_str(), MQTT_USER, MQTT_PASS) ? "MQTT connected" : "MQTT failed");
 }
 
 void loop() {

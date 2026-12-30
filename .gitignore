@@ -7,3 +7,5 @@ dataset/
 runs/
 models/*.pt
 models/yolo_v8/
+secrets.h
+secrets.json

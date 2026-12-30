@@ -15,7 +15,10 @@
 </style></head><body>
 <h1>Road GPS sender</h1>
 <label for="id">Your ID (same as ESP32 and laptop)</label>
-<input id="id" value="YOUR_ID">
+<input id="id" value="vansh247">
+<input id="host" placeholder="MQTT host">
+<input id="user" placeholder="MQTT username">
+<input id="pass" type="password" placeholder="MQTT password">
 <button id="btn">Start tracking</button>
 <dl>
   <dt>GPS</dt><dd id="gps">Off</dd><dt>MQTT</dt><dd id="net">Off</dd>
@@ -40,7 +43,8 @@ $('btn').onclick = () => {
     return;
   }
   const topic = `college/sensor/${$('id').value.trim()}/gps`;
-  client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+  client = mqtt.connect(`wss://${$('host').value.trim()}:8884/mqtt`,
+    { username: $('user').value.trim(), password: $('pass').value });
   client.on('connect', () => $('net').textContent = 'Connected');
   client.on('reconnect', () => $('net').textContent = 'Reconnecting');
   keepAwake();
@@ -56,7 +60,7 @@ $('btn').onclick = () => {
     if (Date.now() - last < 1000 || !client.connected) return;
     last = Date.now();
     client.publish(topic, JSON.stringify({latitude:c.latitude, longitude:c.longitude,
-      accuracy:c.accuracy, speed:c.speed ?? 0, timestamp:new Date().toISOString()}));
+      accuracy:c.accuracy, speed:c.speed ?? 0, time:new Date().toISOString()}));
     $('n').textContent = ++count;
   }, e => $('gps').textContent = e.message, {enableHighAccuracy:true, maximumAge:0});
 };

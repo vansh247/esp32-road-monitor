@@ -1,9 +1,11 @@
 """Combined laptop server for the phone camera and ESP32 GPS/sensor monitor."""
 import csv
+import hmac
 import json
 import re
 import socket
 import threading
+import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
@@ -11,11 +13,13 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 from flask import Flask, jsonify, request, send_from_directory
 
-BROKER = "broker.hivemq.com"
 BASE = "college/sensor/vansh247"
 GPS_KEYS = ("latitude", "longitude", "accuracy", "speed")
 AXES = ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z")
 ROOT = Path(__file__).resolve().parents[1]
+SECRETS = json.loads((ROOT / "monitor" / "secrets.json").read_text(encoding="utf-8"))
+TOKEN = SECRETS["token"]
+GPS_MAX_AGE = 5  # seconds
 SAVE = ROOT / "dataset" / "recordings"
 VIDEOS, LOCATION = SAVE / "videos", SAVE / "location"
 LOG_PATH = ROOT / "dataset" / "gps_data" / "log.csv"
@@ -29,6 +33,7 @@ route = deque(maxlen=20000)
 samples = deque(maxlen=200)
 last_gps = None
 last_sensor = None
+last_gps_at = 0.0
 new_file = not LOG_PATH.exists() or LOG_PATH.stat().st_size == 0
 log = LOG_PATH.open("a", newline="", encoding="utf-8")
 writer = csv.writer(log)
@@ -43,7 +48,7 @@ def on_connect(client, userdata, flags, reason_code, properties):
 
 
 def on_message(client, userdata, message):
-    global last_gps, last_sensor
+    global last_gps, last_sensor, last_gps_at
     try:
         data = json.loads(message.payload)
         with lock:
@@ -53,12 +58,14 @@ def on_message(client, userdata, message):
                 if -90 <= point["latitude"] <= 90 and -180 <= point["longitude"] <= 180:
                     route.append(point)
                     last_gps = point
+                    last_gps_at = time.monotonic()
             else:
                 sensor = {key: float(data[key]) for key in (*AXES, "distance_mm")}
                 sensor["time"] = datetime.now().isoformat(timespec="seconds")
                 samples.append(sensor)
                 last_sensor = sensor
-                gps = last_gps or {}
+                fresh = last_gps and time.monotonic() - last_gps_at <= GPS_MAX_AGE
+                gps = last_gps if fresh else {}
                 writer.writerow([sensor["time"], *[gps.get(k, "") for k in GPS_KEYS],
                                  sensor["distance_mm"], *[sensor[k] for k in AXES]])
                 log.flush()
@@ -69,16 +76,28 @@ def on_message(client, userdata, message):
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_connect = on_connect
 client.on_message = on_message
-client.connect_async(BROKER, 1883)
+client.username_pw_set(SECRETS["mqtt_user"], SECRETS["mqtt_password"])
+client.tls_set()
+client.connect_async(SECRETS["mqtt_host"], 8883)
 client.loop_start()
+
+
+@app.before_request
+def check_token():
+    if request.method == "OPTIONS" or request.path == "/phone":
+        return None
+    given = (request.headers.get("X-Token") or request.args.get("token")
+             or request.cookies.get("token") or "")
+    if not hmac.compare_digest(given.encode(), TOKEN.encode()):
+        return jsonify(error="missing or wrong token"), 401
 
 
 @app.after_request
 def allow_phone_page(response):
     origin = request.headers.get("Origin", "")
-    if origin.endswith(".github.io"):
+    if origin == "https://vansh247.github.io":
         response.headers["Access-Control-Allow-Origin"] = origin
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Token"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         response.headers["Access-Control-Allow-Private-Network"] = "true"
     return response
@@ -123,7 +142,8 @@ def upload():
 @app.get("/api/state")
 def state():
     with lock:
-        return jsonify(route=list(route), samples=list(samples), last_gps=last_gps,
+        fresh_gps = last_gps if last_gps and time.monotonic() - last_gps_at <= GPS_MAX_AGE else None
+        return jsonify(route=list(route), samples=list(samples), last_gps=fresh_gps,
                        last_sensor=last_sensor)
 
 
@@ -148,7 +168,10 @@ def video_file(name):
 
 @app.get("/")
 def dashboard():
-    return send_from_directory(app.static_folder, "dashboard.html")
+    response = send_from_directory(app.static_folder, "dashboard.html")
+    if request.args.get("token"):
+        response.set_cookie("token", TOKEN, secure=True, httponly=True, samesite="Lax")
+    return response
 
 
 @app.get("/phone")
@@ -165,7 +188,7 @@ if __name__ == "__main__":
         ip = "127.0.0.1"
     finally:
         sock.close()
-    print(f"\nUnified dashboard: https://127.0.0.1:5000/")
+    print(f"\nUnified dashboard: https://127.0.0.1:5000/?token={TOKEN}")
     print(f"Phone recorder:    https://{ip}:5000/phone")
     print(f"CSV log:           {LOG_PATH}\n")
     app.run(host="0.0.0.0", port=5000, ssl_context="adhoc", threaded=True)
