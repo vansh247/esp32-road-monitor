@@ -4,7 +4,7 @@ POTHOLE PHONE RECORDER - STEP BY STEP
 FIRST TIME: ENABLE GITHUB PAGES
 -------------------------------
 1. Open this repository on GitHub:
-   https://github.com/vansh247/pothole_gps_phone
+   https://github.com/vansh247/esp32-road-monitor
 2. Open Settings, then Pages.
 3. Under Build and deployment, set Source to GitHub Actions.
 4. Wait for the Pages workflow to finish successfully.
