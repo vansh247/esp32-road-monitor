@@ -1,0 +1,37 @@
+import argparse
+from ultralytics import YOLO
+def train(data, epochs, batch):
+    model = YOLO("yolov8n.pt")  # pretrained nano model: small and fast
+    model.train(data=data, epochs=epochs, imgsz=640, batch=batch,
+                patience=20, project="runs_pothole", name="train")
+    best = str(model.trainer.best)
+    metrics = YOLO(best).val(data=data)
+    print(f"\nPrecision: {metrics.box.mp:.3f}  Recall: {metrics.box.mr:.3f}")
+    print(f"mAP50: {metrics.box.map50:.3f}  mAP50-95: {metrics.box.map:.3f}")
+    print(f"Best weights: {best}")
+def detect(weights, source, conf):
+    model = YOLO(weights)
+    if source.isdigit():
+        source = int(source)  # webcam index
+    # stream=True processes frame by frame, so long videos don't fill RAM
+    for result in model.predict(source, conf=conf, stream=True, save=True,
+                                show=isinstance(source, int)):
+        for box in result.boxes:
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
+            print(f"Pothole {float(box.conf[0]):.2f} at ({x1},{y1})-({x2},{y2})")
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("mode", choices=["train", "detect"])
+    p.add_argument("--data", default="dataset/data.yaml")
+    p.add_argument("--epochs", type=int, default=100)
+    p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--weights", help="path to best.pt (required for detect)")
+    p.add_argument("--source", default="0")
+    p.add_argument("--conf", type=float, default=0.4)
+    a = p.parse_args()
+    if a.mode == "train":
+        train(a.data, a.epochs, a.batch)
+    elif a.weights:
+        detect(a.weights, a.source, a.conf)
+    else:
+        p.error("detect needs --weights (the best.pt path printed after training)")
