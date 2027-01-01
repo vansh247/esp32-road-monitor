@@ -1,4 +1,6 @@
-# Combined ESP32 GPS, phone camera, and pothole monitor
+# ESP32 and Pico 2 W road monitor
+
+See the [program mind map](../docs/mindmaps/README.md) for the phone, firmware, server, and offline model workflows.
 
 ## Setup secrets first
 Copy `secrets.example.json` to `secrets.json`, and `esp32_sensors/secrets.example.h` to
@@ -9,10 +11,19 @@ The sketch and combined server currently use `vansh247` as their MQTT ID. If you
 change it, update `TOPIC` in `esp32_sensors/esp32_sensors.ino` and `BASE` in `server.py`.
 
 ## 2. Wiring
+
+### ESP32
+
 | Sensor | SDA | SCL | Power |
 |---|---|---|---|
 | BMI270 | GPIO 13 | GPIO 14 | 3V3, GND |
 | VL53L1X | GPIO 25 | GPIO 26 | 3V3, GND |
+
+### Raspberry Pi Pico 2 W
+
+![Pico 2 W wiring for the VL53L1X, BMI270, and common-cathode RGB LED](../docs/diagrams/pico-2-w-wiring.svg)
+
+Use one board at a time. For the Pico, copy `pico_sensors/secrets.example.h` to `pico_sensors/secrets.h`, enter your Wi-Fi credentials, and select **Raspberry Pi Pico 2 W** in Earle Philhower’s Arduino-Pico core. Upload [pico_sensors.ino](pico_sensors/pico_sensors.ino) with the libraries listed below. If you change the MQTT topic, update the Pico sketch alongside the ESP32 and server. The diagram assumes 3.3 V-compatible breakouts and a common-cathode RGB LED with a separate 330-ohm resistor per color. [Official Pico 2 W pinout](https://pip-assets.raspberrypi.com/categories/1088-raspberry-pi-pico-2-w/documents/RP-008305-DS-1-pico-2-w-pinout.pdf)
 
 ## 3. ESP32
 In Arduino IDE install: PubSubClient, ArduinoJson (v7), SparkFun BMI270, VL53L1X (by Pololu).

@@ -14,6 +14,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 from flask import Flask, jsonify, render_template, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash
+from werkzeug.serving import ThreadedWSGIServer
 
 BASE = "college/sensor/vansh247"
 GPS_KEYS = ("latitude", "longitude", "accuracy", "speed")
@@ -39,12 +40,26 @@ samples = deque(maxlen=200)
 last_gps = None
 last_sensor = None
 last_gps_at = 0.0
-new_file = not LOG_PATH.exists() or LOG_PATH.stat().st_size == 0
-log = LOG_PATH.open("a", newline="", encoding="utf-8")
-writer = csv.writer(log)
-if new_file:
-    writer.writerow(["time", *GPS_KEYS, "distance_mm", *AXES])
-    log.flush()
+log_failed = False
+
+
+def record_sensor(sensor, gps):
+    global log_failed
+    try:
+        with LOG_PATH.open("a", newline="", encoding="utf-8") as log:
+            writer = csv.writer(log)
+            if log.tell() == 0:
+                writer.writerow(["time", *GPS_KEYS, "distance_mm", *AXES])
+            writer.writerow([sensor["time"], *[gps.get(k, "") for k in GPS_KEYS],
+                             sensor["distance_mm"], *[sensor[k] for k in AXES]])
+    except OSError as exc:
+        if not log_failed:
+            app.logger.warning("Sensor CSV write failed: %s", exc)
+        log_failed = True
+    else:
+        if log_failed:
+            app.logger.warning("Sensor CSV recording resumed")
+        log_failed = False
 
 
 def on_connect(client, userdata, flags, reason_code, properties):
@@ -71,9 +86,8 @@ def on_message(client, userdata, message):
                 last_sensor = sensor
                 fresh = last_gps and time.monotonic() - last_gps_at <= GPS_MAX_AGE
                 gps = last_gps if fresh else {}
-                writer.writerow([sensor["time"], *[gps.get(k, "") for k in GPS_KEYS],
-                                 sensor["distance_mm"], *[sensor[k] for k in AXES]])
-                log.flush()
+        if message.topic.endswith("/data"):
+            record_sensor(sensor, gps)
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
         print("Ignoring invalid MQTT message:", exc)
 
@@ -82,12 +96,12 @@ client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_connect = on_connect
 client.on_message = on_message
 client.tls_set()
-client.connect_async("broker.hivemq.com", 8883)
-client.loop_start()
 
 
 @app.before_request
 def check_token():
+    if request.endpoint == "static" and request.view_args["filename"] in {"dashboard.css", "canyon-road.webp"}:
+        return None
     if request.method == "OPTIONS" or request.path == "/phone":
         return None
     given = (request.headers.get("X-Token") or request.args.get("token")
@@ -208,7 +222,18 @@ def phone():
     return send_from_directory(ROOT, "index.html")
 
 
+class MonitorServer(ThreadedWSGIServer):
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 if __name__ == "__main__":
+    server = MonitorServer("0.0.0.0", 5000, app, ssl_context="adhoc")
+    client.connect_async("broker.hivemq.com", 8883)
+    client.loop_start()
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sock.connect(("10.255.255.255", 1))
@@ -220,4 +245,4 @@ if __name__ == "__main__":
     print(f"\nUnified dashboard: https://127.0.0.1:5000/")
     print(f"Phone recorder:    https://{ip}:5000/phone")
     print(f"CSV log:           {LOG_PATH}\n")
-    app.run(host="0.0.0.0", port=5000, ssl_context="adhoc", threaded=True)
+    server.serve_forever()

@@ -1,17 +1,26 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard sign in</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#101a20;color:#e9f4f2;font:16px system-ui;color-scheme:dark}
-main{position:relative;overflow:hidden;width:min(100%,25rem);padding:clamp(24px,6vw,44px);border:1px solid #36515b;border-radius:16px;background:#1b2a33}
-main::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#207e76,#88ecdb,#207e76)}
-h1{margin:0 0 1.5rem;font-size:1.65rem}label{display:grid;gap:.45rem;margin:1rem 0}input,button{font:inherit;width:100%;border-radius:8px;padding:.75rem}
-input{border:1px solid #526973;background:#111d24;color:inherit}button{margin-top:.6rem;border:0;background:#79dfd0;color:#102524;font-weight:700;cursor:pointer}
-:focus-visible{outline:2px solid #93f6df;outline-offset:3px}[role=alert]{color:#ffc69f}
-@media(prefers-reduced-motion:no-preference){main{animation:enter .4s ease-out}main::before{transform-origin:left;animation:trace .8s ease-out}button{transition:background .2s}button:hover{background:#a7efe4}
-@keyframes enter{from{opacity:0;transform:translateY(12px)}}@keyframes trace{from{transform:scaleX(0)}}}
-</style></head><body><main><h1>Dashboard sign in</h1>
-{% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
-<form method="post" action="/"><label>Username<input name="username" autocomplete="username" required autofocus></label>
-<label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Sign in</button></form>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Road monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body class="login-page">
+  <header class="top">
+    <span class="brand"><span class="mark" aria-hidden="true">Ⅱ</span> Road monitor</span>
+  </header>
+  <main>
+    <section class="hero login-hero" aria-labelledby="login-title">
+      <h1 id="login-title">Road surface<br><em>telemetry.</em></h1>
+      <form class="login-card" method="post" action="/" aria-labelledby="form-title">
+        <h2 id="form-title">Dashboard sign in</h2>
+        {% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
+        <label>Username<input name="username" autocomplete="username" required autofocus></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

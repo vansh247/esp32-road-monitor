@@ -4,35 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Road recorder</title>
-<style>
-  body{margin:0;background:#1d2226;color:#f2f2ee;font-family:system-ui,sans-serif;padding:12px}
-  canvas{width:100%;border-radius:8px;background:#000}
-  input,button{box-sizing:border-box;width:100%;padding:14px;font-size:1.1rem;border-radius:8px;border:0;margin-top:8px}
-  button{font-weight:700;background:#ffc400;color:#1d2226}
-  button.on{background:#d93025;color:#fff}
-  a{color:#ffc400}
-@media (prefers-reduced-motion: no-preference) {
-  button, input { animation: arrive 360ms ease-out both; }
-  @keyframes arrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-}
-</style>
+<link rel="stylesheet" href="static/dashboard.css">
 </head>
-<body>
-<canvas id="view"></canvas>
-<video id="cam" playsinline muted hidden></video>
-<p id="gps">Waiting for location…</p>
-<input id="addr" inputmode="url" placeholder="Backend URL, e.g. https://your-tunnel.trycloudflare.com">
-<input id="token" type="password" placeholder="Access token">
-<p id="hint">For GitHub Pages, paste the public HTTPS URL of the laptop backend.</p>
-<p><a id="trust" target="_blank" rel="noreferrer">Open backend status</a></p>
-<p>Recording shares GPS updates on a public MQTT topic.</p>
-<button id="btn">Start recording</button>
-<p id="status">Keep this screen open while recording.</p>
+<body class="recorder">
+<header class="top">
+  <span class="brand"><span class="mark" aria-hidden="true">Ⅱ</span> Road monitor</span>
+  <nav aria-label="Recorder links"><a id="trust" target="_blank" rel="noreferrer">Open backend status</a></nav>
+</header>
+<main>
+  <section class="hero recorder-hero">
+    <h1>Road <em>recorder.</em></h1>
+  </section>
+  <div class="capture-layout">
+    <section class="panel capture-panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">Camera preview</h2>
+      <div class="camera-stage">
+        <canvas id="view" aria-hidden="true"></canvas>
+        <video id="cam" autoplay playsinline muted aria-label="Live camera preview"></video>
+      </div>
+      <button id="enableCamera" type="button">Enable camera preview</button>
+      <p id="cameraStatus" role="status">Tap Enable camera preview and allow camera access.</p>
+      <div class="location"><strong>GPS location</strong><span id="gps">Waiting for location…</span></div>
+    </section>
+    <section class="panel recorder-controls" aria-labelledby="recording-title">
+      <h2 id="recording-title">Recording controls</h2>
+      <label for="addr">Backend URL</label>
+      <input id="addr" inputmode="url" placeholder="https://your-tunnel.trycloudflare.com" aria-describedby="hint">
+      <p id="hint" class="muted">For GitHub Pages, paste the public HTTPS URL of the laptop backend.</p>
+      <label for="token">Access token</label>
+      <input id="token" type="password">
+      <p class="muted">Recording shares GPS updates on a public MQTT topic.</p>
+      <button id="btn" type="button">Start recording</button>
+      <p id="status" role="status">Keep this screen open while recording.</p>
+    </section>
+  </div>
+</main>
 <script>
 const SEGMENT_MS = 10000;
 const $ = id => document.getElementById(id);
 const ctx = $('view').getContext('2d');
 let pos = null, recording = false, rec, timer, track = [], queue = [], sending = false, lock;
+let cameraReady, capture, animationFrame, gpsWatch;
 
 const server = () => $('addr').value.trim().replace(/\/+$/, '');
 const post = (path, options) =>
@@ -68,23 +80,67 @@ const place = () => pos
   ? `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)} (±${Math.round(pos.coords.accuracy)} m)`
   : 'No location yet';
 
-navigator.geolocation.watchPosition(
-  p => { pos = p; $('gps').textContent = place(); },
-  e => $('gps').textContent = 'Location error: ' + e.message,
-  { enableHighAccuracy: true, maximumAge: 0 });
-
 async function startCamera() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    throw Error('Camera access requires HTTPS and a browser with camera support.');
+  }
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
   });
   $('cam').srcObject = stream;
-  await $('cam').play();
+  try {
+    await $('cam').play();
+  } catch (error) {
+    stream.getTracks().forEach(track => track.stop());
+    $('cam').srcObject = null;
+    throw error;
+  }
+  cancelAnimationFrame(animationFrame);
   draw();
+  if (gpsWatch === undefined && navigator.geolocation) {
+    gpsWatch = navigator.geolocation.watchPosition(
+      p => { pos = p; $('gps').textContent = place(); },
+      e => $('gps').textContent = 'Location error: ' + e.message,
+      { enableHighAccuracy: true, maximumAge: 0 });
+  }
+  stream.getVideoTracks()[0].addEventListener('ended', () => {
+    cameraReady = null;
+    capture = null;
+    cancelAnimationFrame(animationFrame);
+    $('enableCamera').hidden = false;
+    $('cameraStatus').textContent = 'Camera disconnected. Tap Enable camera preview to reconnect.';
+    if (recording) $('btn').click();
+  }, {once: true});
+  return stream;
 }
+
+function enableCamera() {
+  if (cameraReady) return cameraReady;
+  $('enableCamera').disabled = true;
+  $('cameraStatus').textContent = 'Waiting for camera access. Allow the camera when prompted.';
+  cameraReady = startCamera().then(stream => {
+    $('enableCamera').hidden = true;
+    $('cameraStatus').textContent = 'Camera preview is on.';
+    return stream;
+  }).catch(error => {
+    cameraReady = null;
+    const reason = {
+      NotAllowedError: 'Camera access blocked. Allow Camera in the browser’s site settings and retry.',
+      NotReadableError: 'Camera is busy. Close other apps using the camera and retry.',
+      NotFoundError: 'No camera found. Open this page on a phone with a camera.'
+    }[error.name] || error.message;
+    $('cameraStatus').textContent = reason;
+    throw Error(reason);
+  }).finally(() => { $('enableCamera').disabled = false; });
+  return cameraReady;
+}
+$('enableCamera').onclick = () => enableCamera().catch(() => {});
 
 function draw() {
   const v = $('cam'), c = $('view');
-  if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+  animationFrame = requestAnimationFrame(draw);
+  if (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !v.videoWidth) return;
+  if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
   ctx.drawImage(v, 0, 0);
   const size = Math.max(16, c.width / 36);
   ctx.font = `${size}px sans-serif`;
@@ -93,7 +149,7 @@ function draw() {
   ctx.fillStyle = '#fff';
   ctx.fillText(new Date().toLocaleString('en-IN'), 10, c.height - size * 1.6);
   ctx.fillText(place(), 10, c.height - size * 0.4);
-  requestAnimationFrame(draw);
+  capture?.getVideoTracks()[0]?.requestFrame?.();
 }
 
 setInterval(() => {
@@ -106,20 +162,50 @@ setInterval(() => {
     .catch(() => $('status').textContent = 'Backend not reachable. Check the public HTTPS URL and make sure the laptop server and tunnel are running.');
 }, 1000);
 
+function resetControls(message) {
+  clearTimeout(timer);
+  recording = false;
+  $('btn').disabled = false;
+  $('btn').textContent = 'Start recording';
+  $('btn').classList.remove('on');
+  lock?.release().catch(() => {});
+  lock = null;
+  if (message) $('status').textContent = message;
+}
+
 function recordSegment() {
-  const type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
   const chunks = [], start = new Date();
   track = [];
-  rec = new MediaRecorder($('view').captureStream(24), { mimeType: type });
-  rec.ondataavailable = e => chunks.push(e.data);
+  const formats = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'].filter(t => MediaRecorder.isTypeSupported(t));
+  // Some browsers advertise a container but cannot start its encoder.
+  for (const type of [...formats, null]) {
+    try {
+      rec = new MediaRecorder(capture, type ? { mimeType: type } : {});
+      rec.start();
+      break;
+    } catch (error) {
+      if (!type) throw error;
+    }
+  }
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onerror = event => {
+    rec.onstop = null;
+    resetControls('Recording failed: ' + (event.error?.message || 'Camera encoder stopped.'));
+  };
   rec.onstop = () => {
-    const name = `road_${start.getTime()}.${type.split('/')[1]}`;
+    if (!chunks.length) {
+      resetControls('The camera returned an empty clip. Check the preview and start again.');
+      return;
+    }
+    const type = chunks[0].type || rec.mimeType;
+    const name = `road_${start.getTime()}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
     queue.push({ name, blob: new Blob(chunks, { type }),
       meta: { start: start.toISOString(), end: new Date().toISOString(), track } });
     send();
-    if (recording) recordSegment();
+    if (recording) {
+      try { recordSegment(); } catch (error) { resetControls('Recording failed: ' + error.message); }
+    } else resetControls();
   };
-  rec.start();
   timer = setTimeout(() => rec.stop(), SEGMENT_MS);
 }
 
@@ -154,20 +240,37 @@ $('btn').onclick = async () => {
     $('status').textContent = 'Enter the laptop address starting with https://';
     return;
   }
-  recording = !recording;
-  $('btn').textContent = recording ? 'Stop recording' : 'Start recording';
-  $('btn').classList.toggle('on', recording);
   if (recording) {
-    lock = await navigator.wakeLock?.request('screen').catch(() => null);
-    recordSegment();
-  } else {
+    recording = false;
+    $('btn').disabled = true;
     clearTimeout(timer);
-    rec.stop();
-    lock?.release();
+    if (rec.state !== 'inactive') rec.stop();
+    return;
+  }
+  $('btn').disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Error('Open the recorder over HTTPS to access the camera.');
+    if (!window.MediaRecorder) throw Error('This browser cannot record video. Open the link in Chrome or Safari.');
+    $('status').textContent = 'Waiting for the camera…';
+    const camera = await enableCamera();
+    if (!capture) capture = $('view').captureStream?.(24) || camera;
+    recordSegment();
+    recording = true;
+    $('btn').disabled = false;
+    $('btn').classList.add('on');
+    $('btn').textContent = 'Stop recording';
+    $('status').textContent = 'Recording. Keep this screen open.';
+    const wake = await navigator.wakeLock?.request('screen').catch(() => null);
+    if (recording) lock = wake;
+    else await wake?.release();
+  } catch (error) {
+    if (!$('cam').srcObject?.active) cameraReady = null;
+    resetControls(error.name === 'NotAllowedError'
+      ? 'Camera access denied. Allow camera access for this site and tap Start recording again.'
+      : 'Could not start recording: ' + error.message);
   }
 };
 
-startCamera().catch(e => $('status').textContent = 'Camera error: ' + e.message);
 </script>
 </body>
 </html>

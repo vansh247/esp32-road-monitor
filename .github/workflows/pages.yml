@@ -23,8 +23,9 @@ jobs:
       - name: Prepare site files
         shell: bash
         run: |
-          mkdir -p _site
+          mkdir -p _site/static
           cp index.html phone_gps.html _site/
+          cp monitor/static/dashboard.css monitor/static/canyon-road.webp _site/static/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

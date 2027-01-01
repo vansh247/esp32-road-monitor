@@ -1,9 +1,9 @@
-﻿const plots = [
+const plots = [
   {id: 'accelPlot', keys: ['accel_x', 'accel_y', 'accel_z']},
   {id: 'gyroPlot', keys: ['gyro_x', 'gyro_y', 'gyro_z']},
   {id: 'distancePlot', keys: ['distance_mm']}
 ];
-const plotColors = ['#62d6c7', '#ffb666', '#bab1ff'];
+const plotColors = ['#ff9159', '#dfc768', '#87caba'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let historySamples = [];
 let animationFrame;
@@ -34,7 +34,7 @@ function drawPlot(plot, progress) {
   for (const fraction of [0, 0.5, 1]) {
     const y = bottom - fraction * (bottom - top);
     ctx.fillText((low + fraction * (high - low)).toFixed(1), 5, y + 4);
-    ctx.strokeStyle = '#33434e';
+    ctx.strokeStyle = '#393d35';
     ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
   }
   ctx.save();

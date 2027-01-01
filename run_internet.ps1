@@ -63,8 +63,19 @@ try {
     if (-not $backend) { throw "Tunnel URL did not appear. See $tunnelErr" }
 
     $page = "$backend/phone"
+    Write-Host "Waiting for the public recorder to become reachable at $page"
+    $ready = $false
+    while (-not $ready) {
+        if ($tunnelProcess.HasExited) { throw "Tunnel stopped. See $tunnelErr" }
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri $page -TimeoutSec 8 -ErrorAction Stop
+            $ready = $response.StatusCode -eq 200 -and $response.Content.Contains('id="cam"')
+        } catch { $ready = $false }
+        if (-not $ready) { Start-Sleep -Seconds 5 }
+    }
     $token = (Get-Content (Join-Path $monitor 'secrets.json') -Raw | ConvertFrom-Json).token
     $page += '#token=' + [uri]::EscapeDataString($token)
+    Write-Host "Public dashboard: $backend/"
     Write-Host "Phone recorder: $backend/phone"
     Write-Host 'Opening the phone recorder in your browser.'
     Write-Host 'The tunnel URL changes each time this script starts.'

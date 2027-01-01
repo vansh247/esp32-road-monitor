@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="820" viewBox="0 0 900 820" role="img" aria-labelledby="title desc">
+<title id="title">Raspberry Pi Pico 2 W road monitor wiring</title><desc id="desc">Two independent I2C buses and a common-cathode RGB LED. Each LED anode has its own 330 ohm resistor.</desc>
+<style>text{font:16px sans-serif;fill:#192f38}.title{font-size:30px;font-weight:bold}.heading{font-size:19px;font-weight:bold}.note{font-size:14px}</style>
+<rect width="900" height="820" rx="20" fill="#f5f7f4"/>
+<text x="32" y="52" class="title">Pico 2 W road monitor</text>
+<text x="32" y="82" class="">USB-powered Pico  |  GP numbers and physical header pins shown</text>
+<rect x="32" y="112" width="310" height="615" rx="12" fill="#fff" stroke="#8ca19f"/>
+<text x="52" y="148" class="heading">Raspberry Pi Pico 2 W</text>
+<rect x="595" y="158" width="273" height="173" rx="12" fill="#fff" stroke="#8ca19f"/>
+<text x="611" y="186" class="heading">VL53L1X  /  Wire</text>
+<text x="52" y="219" class="">GP4  (pin 6)</text>
+<text x="610" y="219" class="">SDA</text>
+<path d="M342 214 H595" fill="none" stroke="#1e6790" stroke-width="2"/>
+<circle cx="342" cy="214" r="3" fill="#1e6790"/>
+<circle cx="595" cy="214" r="3" fill="#1e6790"/>
+<text x="52" y="251" class="">GP5  (pin 7)</text>
+<text x="610" y="251" class="">SCL</text>
+<path d="M342 246 H595" fill="none" stroke="#92611f" stroke-width="2"/>
+<circle cx="342" cy="246" r="3" fill="#92611f"/>
+<circle cx="595" cy="246" r="3" fill="#92611f"/>
+<text x="52" y="283" class="">3V3 OUT  (pin 36)</text>
+<text x="610" y="283" class="">3.3 V supply</text>
+<path d="M342 278 H595" fill="none" stroke="#a83f31" stroke-width="2"/>
+<circle cx="342" cy="278" r="3" fill="#a83f31"/>
+<circle cx="595" cy="278" r="3" fill="#a83f31"/>
+<text x="52" y="315" class="">GND  (pin 8)</text>
+<text x="610" y="315" class="">GND</text>
+<path d="M342 310 H595" fill="none" stroke="#43545a" stroke-width="2"/>
+<circle cx="342" cy="310" r="3" fill="#43545a"/>
+<circle cx="595" cy="310" r="3" fill="#43545a"/>
+<rect x="595" y="344" width="273" height="173" rx="12" fill="#fff" stroke="#8ca19f"/>
+<text x="611" y="372" class="heading">BMI270  /  Wire1</text>
+<text x="52" y="405" class="">GP18  (pin 24)</text>
+<text x="610" y="405" class="">SDA</text>
+<path d="M342 400 H595" fill="none" stroke="#1e6790" stroke-width="2"/>
+<circle cx="342" cy="400" r="3" fill="#1e6790"/>
+<circle cx="595" cy="400" r="3" fill="#1e6790"/>
+<text x="52" y="437" class="">GP19  (pin 25)</text>
+<text x="610" y="437" class="">SCL</text>
+<path d="M342 432 H595" fill="none" stroke="#92611f" stroke-width="2"/>
+<circle cx="342" cy="432" r="3" fill="#92611f"/>
+<circle cx="595" cy="432" r="3" fill="#92611f"/>
+<text x="52" y="469" class="">3V3 OUT  (pin 36)</text>
+<text x="610" y="469" class="">3.3 V supply</text>
+<path d="M342 464 H595" fill="none" stroke="#a83f31" stroke-width="2"/>
+<circle cx="342" cy="464" r="3" fill="#a83f31"/>
+<circle cx="595" cy="464" r="3" fill="#a83f31"/>
+<text x="52" y="501" class="">GND  (pin 23)</text>
+<text x="610" y="501" class="">GND</text>
+<path d="M342 496 H595" fill="none" stroke="#43545a" stroke-width="2"/>
+<circle cx="342" cy="496" r="3" fill="#43545a"/>
+<circle cx="595" cy="496" r="3" fill="#43545a"/>
+<rect x="595" y="530" width="273" height="173" rx="12" fill="#fff" stroke="#8ca19f"/>
+<text x="611" y="558" class="heading">Common-cathode RGB LED</text>
+<text x="52" y="591" class="">GP13  (pin 17)</text>
+<text x="610" y="591" class="">Red anode</text>
+<path d="M342 586 H595" fill="none" stroke="#a83f31" stroke-width="2"/>
+<rect x="427" y="575" width="80" height="22" fill="#fff" stroke="#a83f31"/>
+<text x="438" y="591" class="note">330 ohm</text>
+<circle cx="342" cy="586" r="3" fill="#a83f31"/>
+<circle cx="595" cy="586" r="3" fill="#a83f31"/>
+<text x="52" y="623" class="">GP14  (pin 19)</text>
+<text x="610" y="623" class="">Green anode</text>
+<path d="M342 618 H595" fill="none" stroke="#227345" stroke-width="2"/>
+<rect x="427" y="607" width="80" height="22" fill="#fff" stroke="#227345"/>
+<text x="438" y="623" class="note">330 ohm</text>
+<circle cx="342" cy="618" r="3" fill="#227345"/>
+<circle cx="595" cy="618" r="3" fill="#227345"/>
+<text x="52" y="655" class="">GP15  (pin 20)</text>
+<text x="610" y="655" class="">Blue anode</text>
+<path d="M342 650 H595" fill="none" stroke="#315eaf" stroke-width="2"/>
+<rect x="427" y="639" width="80" height="22" fill="#fff" stroke="#315eaf"/>
+<text x="438" y="655" class="note">330 ohm</text>
+<circle cx="342" cy="650" r="3" fill="#315eaf"/>
+<circle cx="595" cy="650" r="3" fill="#315eaf"/>
+<text x="52" y="687" class="">GND  (pin 18)</text>
+<text x="610" y="687" class="">Common cathode</text>
+<path d="M342 682 H595" fill="none" stroke="#43545a" stroke-width="2"/>
+<circle cx="342" cy="682" r="3" fill="#43545a"/>
+<circle cx="595" cy="682" r="3" fill="#43545a"/>
+<text x="32" y="759" class="note">Use 3.3 V-compatible sensor breakouts and I2C pull-ups to 3.3 V on each bus.</text>
+<text x="32" y="783" class="note">The two 3V3 OUT labels refer to the same pin. All GND pins share ground.</text>
+</svg>
